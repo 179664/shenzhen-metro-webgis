@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>深圳地铁 WebGIS · Shenzhen Metro</title>
+<meta name="description" content="深圳地铁全网线路与站点交互地图：发展时间轴、17 条线路一览、13 号线专题与 8 座重点车站详情。数据来自 OpenStreetMap。">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <p class="eyebrow">SHENZHEN METRO · WEBGIS</p>
+    <h1>深圳地铁 WebGIS</h1>
+    <p class="subtitle">从 2004 年第一条线路开通，到 2026 年 6 月 13 号线全线贯通，深圳地铁用二十二年长成了 642 公里的线网。这个页面把它的全网线路与站点、发展时间轴、17 条线路一览和 8 座重点车站放在一张地图上。</p>
+    <div class="stats">
+      <div class="stat"><span class="stat-value">17 条</span><span class="stat-label">运营线路（含 6 号线支线）</span></div>
+      <div class="stat"><span class="stat-value">642.02 公里</span><span class="stat-label">运营总里程</span></div>
+      <div class="stat"><span class="stat-value">351 座</span><span class="stat-label">地图绘制车站（按站名去重）</span></div>
+      <div class="stat"><span class="stat-value">900 万人次</span><span class="stat-label">2025 年日均客流</span></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="map-section" id="map-section">
+    <div class="map-toolbar wrap">
+      <div class="search-box">
+        <input id="station-search" type="search" list="station-names" placeholder="搜索车站，如：岗厦北" autocomplete="off">
+        <datalist id="station-names"></datalist>
+      </div>
+      <div class="filter-actions">
+        <button id="filter-all" type="button">全选</button>
+        <button id="filter-none" type="button">清空</button>
+      </div>
+    </div>
+    <div id="line-filters" class="line-filters wrap" aria-label="线路筛选"></div>
+    <div class="map-frame">
+      <div id="map"></div>
+      <aside id="station-panel" class="station-panel" hidden>
+        <button id="panel-close" class="panel-close" type="button" aria-label="关闭">×</button>
+        <div id="panel-content"></div>
+      </aside>
+    </div>
+    <p class="map-caption wrap">地图绘制 351 座地铁车站（换乘站只画一个点）与坪山云巴 11 站；带橙色描边的 8 座重点站可点开详情，其余站点显示站名与所属线路。站数口径见页脚说明。</p>
+  </section>
+
+  <section class="wrap section" id="lines-section">
+    <h2>线路一览</h2>
+    <p class="section-intro">17 条线路 · 起讫站、里程与站数。配色为各线路的标识色。2 号线与 8 号线贯通运营、共用橙色；13 号线是最新全线贯通的线路，由港铁中铁电化与深圳地铁联营。点击一行可在地图上只看该线。</p>
+    <div class="table-scroll">
+      <table id="line-table">
+        <thead><tr><th>线路</th><th>起讫站</th><th>里程</th><th>车站</th><th>首通</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="wrap section" id="line13-section">
+    <h2>13 号线专题</h2>
+    <p class="section-intro">最新全线贯通的线路 · 深圳湾口岸 — 李松蓢</p>
+    <div id="line13-content"></div>
+  </section>
+
+  <section class="wrap section" id="timeline-section">
+    <h2>发展时间轴</h2>
+    <p class="section-intro">1983 年预留 · 2004 年首通 · 2026 年 642 公里</p>
+    <div id="timeline-content"></div>
+  </section>
+
+  <section class="wrap section" id="stations-section">
+    <h2>重点站点</h2>
+    <p class="section-intro">8 座站 · 特点、接驳设施与周边可达。第一版先收录 8 座最有代表性的车站：两座口岸站、两座高铁枢纽、两座四线换乘站、一座一期与二期的接合站和一座最新终点站。每张卡片都能回到地图上定位。</p>
+    <div id="station-cards" class="station-cards"></div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>数据快照：2026 年 11 月 26 日（线网规模与通车年表）；地图几何与站点坐标更新于 2026 年 12 月 15 日。线网规模、线路里程与通车年表据维基百科「深圳地铁」「深圳地铁13号线」条目整理；日均客流（900 万人次）采用中文维基百科口径。</p>
+    <p>站数口径：本站地图按站名去重绘制 351 座地铁车站（换乘站只画一个点，另含坪山云巴 11 站）；按线累计为 433 站次（换乘站按线重复计数，2、8 号线贯通段的莲塘站只计一次则为 432，与英文维基百科口径一致）；中文维基百科口径为 452 座。各口径统计方法不同，页面指标以实际绘制数量为准。</p>
+    <p>线路几何与站点坐标来自 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>（经 <a href="https://metroteca.com/en/licenses/" target="_blank" rel="noopener">Metroteca</a> 整理），数据协议 ODbL 1.0；底图 © OpenStreetMap contributors，瓦片服务 <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>（Positron 风格）。13 号线二期北段开通信息另据 UTravel 报道核对。</p>
+    <p>本站为个人学习性质的 WebGIS 练习作品，非深圳地铁官方页面；乘车请以官方公告为准。</p>
+  </div>
+</footer>
+
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="js/map.js"></script>
+<script src="js/timeline.js"></script>
+<script src="js/stations.js"></script>
+</body>
+</html>
