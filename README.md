@@ -4,7 +4,6 @@
 
 ![深圳地铁 WebGIS](assets/screenshot.png)
 
-> 截图待补充：部署后把页面截图存为 `assets/screenshot.png` 即可显示。
 
 ## 功能
 
@@ -28,7 +27,8 @@
 ## 数据来源与协议
 
 - **线路几何与站点坐标**：[OpenStreetMap](https://www.openstreetmap.org/copyright) 数据，经 [Metroteca](https://metroteca.com/en/licenses/) 整理为 GeoJSON 后由 `scripts/fetch_data.py` 处理。数据协议为 **ODbL 1.0**，再分发衍生数据库须同协议并署名 © OpenStreetMap contributors。
-- **底图**：[OpenFreeMap](https://openfreemap.org) Positron 风格矢量瓦片（免 API key），底图数据 © OpenStreetMap contributors。
+- **网站底图**：[OpenFreeMap](https://openfreemap.org) Positron 风格矢量瓦片（免 API key），底图数据 © OpenStreetMap contributors。
+- **README 配图底图**：`assets/screenshot.png` 以 Esri World Light Gray Canvas 为底（Sources: Esri, HERE, Garmin, © OpenStreetMap contributors，图内右下角已标注），线路与站点为本项目 OSM 数据绘制。
 - **线网规模、里程、通车年表**：维基百科「深圳地铁」「深圳地铁13号线」条目（快照 2026-11-26）；13 号线二期北段开通信息另据 UTravel 报道核对。
 - **代码**：MIT（见 `LICENSE`）。代码与数据协议分开：代码 MIT，`data/` 下的地理数据 ODbL。
 
