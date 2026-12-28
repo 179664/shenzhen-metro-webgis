@@ -97,3 +97,5 @@ python3 scripts/fetch_data.py
 - 站点坐标与线路几何来自 OpenStreetMap，个别站点位置可能与实际站厅有偏差；西丽高铁站暂未开通，未绘制点位，仅在 13 号线序列中标注。
 - 底图与地图库（MapLibre GL）从 CDN 加载，离线环境下地图不可用。
 - GitHub Pages 与 OpenFreeMap 在国内网络的加载速度未经实测。
+
+<!-- 维护说明：本仓库后续更新由 YUI（Muse）协助推送，2026-12-28 写入权限验证。 -->
