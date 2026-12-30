@@ -31,9 +31,25 @@
     });
   }
 
+  var BASEMAPS = {
+    positron: "https://tiles.openfreemap.org/styles/positron",
+    dark: "https://tiles.openfreemap.org/styles/dark",
+    satellite: {
+      version: 8,
+      sources: {
+        esri: {
+          type: "raster",
+          tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+          tileSize: 256,
+          attribution: "Esri, Maxar, Earthstar Geographics"
+        }
+      },
+      layers: [{ id: "esri", type: "raster", source: "esri" }]
+    }
+  };
   var map = new maplibregl.Map({
     container: "map",
-    style: "https://tiles.openfreemap.org/styles/positron",
+    style: BASEMAPS.positron,
     center: [114.03, 22.60],
     zoom: 10.2,
     attributionControl: { compact: true }
@@ -45,10 +61,12 @@
   var dataReady = Promise.all([
     fetchJSON("data/lines.geojson"),
     fetchJSON("data/stations.geojson"),
-    fetchJSON("data/station-details.json")
+    fetchJSON("data/station-details.json"),
+    fetchJSON("data/route-graph.json").catch(function () { return {}; })
   ]).then(function (results) {
     var lines = results[0], stations = results[1];
     App.details = results[2];
+    App.routeGraph = results[3];
     delete App.details._comment;
     lines.features.forEach(function (f) {
       App.lineMeta[f.properties.ref] = f.properties;
@@ -70,8 +88,11 @@
   });
   App.dataReady = dataReady;
 
-  map.on("load", function () {
-    dataReady.then(function (data) {
+  var transferOnly = false;
+  var measureMode = false;
+  var measurePicks = [];
+
+  function addDataLayers(data) {
       // One layer per line so filters can toggle them independently.
       data.lines.features.forEach(function (f) {
         var ref = f.properties.ref;
@@ -128,6 +149,29 @@
         }
       });
 
+      // Route / measure overlay
+      map.addSource("measure", { type: "geojson", data: measureGeoJSON() });
+      map.addLayer({
+        id: "measure-line", type: "line", source: "measure",
+        filter: ["==", ["geometry-type"], "LineString"],
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "#de7c00", "line-width": 4, "line-dasharray": [1.6, 1.2] }
+      });
+      map.addLayer({
+        id: "measure-points", type: "circle", source: "measure",
+        filter: ["==", ["geometry-type"], "Point"],
+        paint: {
+          "circle-radius": 9, "circle-color": "#de7c00",
+          "circle-stroke-color": "#ffffff", "circle-stroke-width": 2.5
+        }
+      });
+
+      applyVisibility();
+  }
+
+  map.on("load", function () {
+    dataReady.then(function (data) {
+      addDataLayers(data);
       // Fit to the whole network.
       var bounds = new maplibregl.LngLatBounds();
       data.stations.features.forEach(function (f) {
@@ -137,7 +181,9 @@
 
       map.on("click", "stations", function (e) {
         if (e.features && e.features.length) {
-          openStation(e.features[0].properties.name, false);
+          var name = e.features[0].properties.name;
+          if (measureMode) pickMeasureStation(name);
+          else openStation(name, false);
         }
       });
       map.on("mouseenter", "stations", function () {
@@ -148,6 +194,149 @@
       });
     });
   });
+
+  /* ---------- basemap switch ---------- */
+  document.querySelectorAll(".basemap-switch button").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      document.querySelectorAll(".basemap-switch button").forEach(function (b) {
+        b.classList.toggle("active", b === btn);
+      });
+      map.setStyle(BASEMAPS[btn.dataset.basemap]);
+      map.once("style.load", function () {
+        dataReady.then(addDataLayers);
+      });
+    });
+  });
+
+  /* ---------- transfer highlight ---------- */
+  document.getElementById("toggle-transfer").addEventListener("click", function () {
+    transferOnly = !transferOnly;
+    this.classList.toggle("active", transferOnly);
+    this.setAttribute("aria-pressed", String(transferOnly));
+    applyVisibility();
+  });
+
+  /* ---------- measure: two-station distance + route ---------- */
+  var measureHint = document.getElementById("measure-hint");
+  document.getElementById("toggle-measure").addEventListener("click", function () {
+    measureMode = !measureMode;
+    this.classList.toggle("active", measureMode);
+    this.setAttribute("aria-pressed", String(measureMode));
+    measurePicks = [];
+    updateMeasureLayer();
+    measureHint.hidden = !measureMode;
+    if (measureMode) measureHint.innerHTML = "测距模式：在地图上点选<b>第一座车站</b>。";
+  });
+
+  function measureGeoJSON() {
+    var features = measurePicks.map(function (name) {
+      return { type: "Feature", properties: {},
+        geometry: App.stationsByName[name].geometry };
+    });
+    if (measurePicks.length === 2) {
+      var route = shortestRoute(measurePicks[0], measurePicks[1]);
+      var coords = route
+        ? route.path.map(function (n) { return App.stationsByName[n].geometry.coordinates; })
+        : measurePicks.map(function (n) { return App.stationsByName[n].geometry.coordinates; });
+      features.push({ type: "Feature", properties: {},
+        geometry: { type: "LineString", coordinates: coords } });
+    }
+    return { type: "FeatureCollection", features: features };
+  }
+  function updateMeasureLayer() {
+    if (map.getSource("measure")) map.getSource("measure").setData(measureGeoJSON());
+  }
+
+  function haversineKm(a, b) {
+    var R = 6371, p = Math.PI / 180;
+    var dLat = (b[1] - a[1]) * p, dLng = (b[0] - a[0]) * p;
+    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(a[1] * p) * Math.cos(b[1] * p) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+
+  // Dijkstra over station graph; cost = km + 1.2 km penalty per transfer.
+  function shortestRoute(from, to) {
+    var graph = App.routeGraph || {};
+    if (!graph[from] || !graph[to]) return null;
+    var dist = {}, prev = {}, visited = {};
+    dist[from + "|"] = 0;
+    var queue = [[0, from, ""]];
+    while (queue.length) {
+      queue.sort(function (a, b) { return a[0] - b[0]; });
+      var cur = queue.shift(), cost = cur[0], node = cur[1], line = cur[2];
+      var key = node + "|" + line;
+      if (visited[key]) continue;
+      visited[key] = true;
+      if (node === to) {
+        var path = [node], lines = [], k = key;
+        while (prev[k]) {
+          lines.unshift(prev[k].line);
+          node = prev[k].node; path.unshift(node);
+          k = node + "|" + prev[k].prevLine;
+        }
+        var km = 0;
+        for (var i = 1; i < path.length; i++) {
+          km += haversineKm(App.stationsByName[path[i - 1]].geometry.coordinates,
+                            App.stationsByName[path[i]].geometry.coordinates);
+        }
+        var transfers = 0;
+        for (var j = 1; j < lines.length; j++) if (lines[j] !== lines[j - 1]) transfers++;
+        return { path: path, lines: lines, km: km, transfers: transfers };
+      }
+      (graph[node] || []).forEach(function (edge) {
+        var next = edge[0], edgeLine = edge[1], edgeKm = edge[2];
+        var penalty = (line && line !== edgeLine) ? 1.2 : 0;
+        var nk = next + "|" + edgeLine;
+        var nc = cost + edgeKm + penalty;
+        if (dist[nk] === undefined || nc < dist[nk]) {
+          dist[nk] = nc;
+          prev[nk] = { node: node, line: edgeLine, prevLine: line };
+          queue.push([nc, next, edgeLine]);
+        }
+      });
+    }
+    return null;
+  }
+
+  function pickMeasureStation(name) {
+    if (measurePicks.length >= 2) measurePicks = [];
+    if (measurePicks[0] === name) return;
+    measurePicks.push(name);
+    updateMeasureLayer();
+    if (measurePicks.length === 1) {
+      measureHint.innerHTML = "起点 <b>" + esc(name) + "站</b>，再点选<b>第二座车站</b>。";
+      return;
+    }
+    var a = measurePicks[0], b = measurePicks[1];
+    var straight = haversineKm(App.stationsByName[a].geometry.coordinates,
+                               App.stationsByName[b].geometry.coordinates);
+    var route = shortestRoute(a, b);
+    var html = "<b>" + esc(a) + "站 → " + esc(b) + "站</b>：直线距离 " +
+      straight.toFixed(1) + " 公里";
+    if (route) {
+      var legs = [], curLine = route.lines[0], count = 1;
+      for (var i = 1; i < route.lines.length; i++) {
+        if (route.lines[i] === curLine) count++;
+        else { legs.push([curLine, count]); curLine = route.lines[i]; count = 1; }
+      }
+      legs.push([curLine, count]);
+      html += "；乘地铁约 " + route.km.toFixed(1) + " 公里、" +
+        (route.path.length - 1) + " 站、换乘 " + route.transfers + " 次（" +
+        legs.map(function (leg) {
+          var meta = App.lineMeta[leg[0]];
+          return esc(meta ? meta.name : leg[0]) + " " + leg[1] + " 站";
+        }).join(" → ") + "）。再点任意车站可重新测距。";
+    } else {
+      html += "；两站之间暂无地铁路径（云巴未纳入测距）。再点任意车站可重新测距。";
+    }
+    measureHint.innerHTML = html;
+    var bounds = new maplibregl.LngLatBounds();
+    measurePicks.forEach(function (n) {
+      bounds.extend(App.stationsByName[n].geometry.coordinates);
+    });
+    map.fitBounds(bounds, { padding: 90, duration: 700 });
+  }
 
   /* ---------- line filters ---------- */
   function buildFilters(lineFeatures) {
@@ -206,8 +395,22 @@
       : ["any"].concat(refs.map(function (ref) {
           return ["in", ref, ["get", "lines"]];
         }));
+    if (transferOnly) {
+      filter = ["all", filter, [">=", ["get", "n_lines"], 2]];
+    }
     map.setFilter("stations", filter);
     if (map.getLayer("station-labels")) map.setFilter("station-labels", filter);
+    // Transfer mode: size stations by how many lines they serve.
+    map.setPaintProperty("stations", "circle-radius", transferOnly
+      ? ["interpolate", ["linear"], ["zoom"],
+          9, ["+", 2.5, ["*", 1.6, ["get", "n_lines"]]],
+          13, ["+", 4, ["*", 2.2, ["get", "n_lines"]]]]
+      : ["interpolate", ["linear"], ["zoom"],
+          9, ["case", [">=", ["get", "n_lines"], 2], 3, 2],
+          13, ["case", [">=", ["get", "n_lines"], 2], 6, 4.5],
+          16, ["case", [">=", ["get", "n_lines"], 2], 9, 7]]);
+    map.setPaintProperty("stations", "circle-color",
+      transferOnly ? "#de7c00" : "#ffffff");
   }
 
   /* ---------- search ---------- */

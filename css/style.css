@@ -58,6 +58,18 @@ body {
   border: 1px solid var(--line); border-radius: 999px; background: #fff;
 }
 .filter-actions button:hover { border-color: var(--accent); color: var(--accent); }
+.filter-actions button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.basemap-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: #fff; }
+.basemap-switch button {
+  padding: 7px 15px; font-size: 14px; cursor: pointer;
+  border: none; background: none; color: var(--muted);
+}
+.basemap-switch button.active { background: var(--ink); color: #fff; }
+.measure-hint {
+  margin: 0 auto 10px; padding: 9px 16px; font-size: 14.5px;
+  background: #fdf6ec; border: 1px solid #f0dcbc; border-radius: var(--radius);
+}
+.measure-hint b { color: var(--accent); }
 
 .line-filters {
   display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;

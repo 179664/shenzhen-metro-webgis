@@ -34,8 +34,16 @@
       <div class="filter-actions">
         <button id="filter-all" type="button">全选</button>
         <button id="filter-none" type="button">清空</button>
+        <button id="toggle-transfer" type="button" aria-pressed="false">换乘站高亮</button>
+        <button id="toggle-measure" type="button" aria-pressed="false">两站测距</button>
+      </div>
+      <div class="basemap-switch" role="group" aria-label="底图切换">
+        <button type="button" data-basemap="positron" class="active">浅色</button>
+        <button type="button" data-basemap="satellite">卫星</button>
+        <button type="button" data-basemap="dark">深色</button>
       </div>
     </div>
+    <p id="measure-hint" class="measure-hint wrap" hidden></p>
     <div id="line-filters" class="line-filters wrap" aria-label="线路筛选"></div>
     <div class="map-frame">
       <div id="map"></div>
