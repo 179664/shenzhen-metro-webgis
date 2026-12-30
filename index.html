@@ -6,7 +6,7 @@
 <title>深圳地铁 WebGIS · Shenzhen Metro</title>
 <meta name="description" content="深圳地铁全网线路与站点交互地图：发展时间轴、17 条线路一览、13 号线专题与 16 座重点车站详情。数据来自 OpenStreetMap。">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="css/style.css?v=20261230c">
+<link rel="stylesheet" href="css/style.css?v=20261231a">
 </head>
 <body>
 
@@ -37,6 +37,7 @@
         <button id="toggle-transfer" type="button" aria-pressed="false">换乘站高亮</button>
         <button id="toggle-measure" type="button" aria-pressed="false">两站测距</button>
         <button id="toggle-heatmap" type="button" aria-pressed="false">站点密度</button>
+        <button id="toggle-population" type="button" aria-pressed="false">人口动态（模拟）</button>
       </div>
       <div class="basemap-switch" role="group" aria-label="底图切换">
         <button type="button" data-basemap="positron" class="active">浅色</button>
@@ -62,6 +63,14 @@
       </div>
       <div id="growth-chart" aria-label="运营里程增长图"></div>
       <p class="year-note">拖动年份看线网逐年生长：线路按首通年份出现，几何为当前全线形态（含后续延伸段），是示意而非当年实际通车范围。里程曲线为时间轴中可核实的节点值。</p>
+    </div>
+    <div class="year-panel wrap" id="population-panel" hidden>
+      <div class="year-controls">
+        <button id="pop-play" type="button">▶ 播放</button>
+        <input id="pop-slider" type="range" min="0" max="23" step="1" value="8" aria-label="时刻">
+        <span id="pop-label">08:00 · 早高峰</span>
+      </div>
+      <p class="year-note">人口动态为模型模拟，非实时数据：以主要居住组团与就业中心为锚点，按职住潮汐规律（夜间聚居、白天涌向就业中心、早晚高峰沿线流动）插值生成，锚点权重为示意值。深圳无公开实时人口接口，本图层用于演示时空动态可视化方法。</p>
     </div>
   </section>
 
@@ -105,8 +114,8 @@
 </footer>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="js/map.js?v=20261230c"></script>
-<script src="js/timeline.js?v=20261230c"></script>
-<script src="js/stations.js?v=20261230c"></script>
+<script src="js/map.js?v=20261231a"></script>
+<script src="js/timeline.js?v=20261231a"></script>
+<script src="js/stations.js?v=20261231a"></script>
 </body>
 </html>

@@ -94,6 +94,54 @@
   var measurePicks = [];
   var yearLimit = 2026;
   var heatmapOn = false;
+  var populationOn = false;
+  var popHour = 8;
+
+  // Population anchors: [name, lng, lat, nightWeight, dayWeight]
+  // Weights are schematic (relative), modelling jobs-housing tidal flow.
+  var POP_ANCHORS = [
+    ["福田CBD", 114.055, 22.540, 0.45, 1.0],
+    ["华强北", 114.088, 22.547, 0.4, 0.8],
+    ["罗湖东门", 114.118, 22.546, 0.55, 0.75],
+    ["南山科技园", 113.944, 22.543, 0.3, 0.95],
+    ["后海", 113.937, 22.517, 0.5, 0.8],
+    ["前海", 113.902, 22.528, 0.25, 0.65],
+    ["蛇口", 113.918, 22.487, 0.5, 0.45],
+    ["宝安中心", 113.884, 22.556, 0.7, 0.7],
+    ["西乡", 113.859, 22.577, 0.85, 0.4],
+    ["沙井", 113.819, 22.731, 0.9, 0.45],
+    ["松岗", 113.883, 22.790, 0.75, 0.4],
+    ["光明", 113.936, 22.749, 0.65, 0.5],
+    ["龙华", 114.032, 22.656, 1.0, 0.45],
+    ["坂田", 114.061, 22.627, 0.8, 0.65],
+    ["布吉", 114.118, 22.602, 0.95, 0.4],
+    ["龙岗中心", 114.247, 22.721, 0.75, 0.55],
+    ["坪山", 114.346, 22.693, 0.55, 0.45],
+    ["盐田", 114.237, 22.557, 0.45, 0.35],
+    ["机场", 113.811, 22.639, 0.2, 0.6],
+    ["大学城西丽", 113.970, 22.595, 0.55, 0.6]
+  ];
+  // Day-activity factor by hour (0 = night pattern, 1 = day pattern)
+  var DAY_FACTOR = [0.02,0.01,0.01,0.01,0.02,0.08,0.25,0.55,0.8,0.95,1,1,0.95,0.95,1,1,0.95,0.8,0.55,0.35,0.22,0.14,0.08,0.04];
+  function populationGeoJSON(hour) {
+    var f = DAY_FACTOR[hour];
+    // Deterministic jitter points around each anchor for a smooth field.
+    var features = [];
+    POP_ANCHORS.forEach(function (a, ai) {
+      var w = a[3] * (1 - f) + a[4] * f;
+      for (var i = 0; i < 26; i++) {
+        var ang = (ai * 37 + i * 137.5) * Math.PI / 180;
+        var rad = 0.004 + 0.02 * ((i * 53 + ai * 7) % 10) / 10;
+        features.push({
+          type: "Feature",
+          properties: { w: w * (1 - rad * 22) },
+          geometry: { type: "Point",
+            coordinates: [a[1] + Math.cos(ang) * rad, a[2] + Math.sin(ang) * rad * 0.8] }
+        });
+      }
+    });
+    return { type: "FeatureCollection", features: features };
+  }
 
   function addDataLayers(data) {
       if (map.getLayer("stations")) { applyVisibility(); return; }
@@ -170,6 +218,30 @@
           "text-color": "#2c3138",
           "text-halo-color": "rgba(255,255,255,0.9)",
           "text-halo-width": 1.4
+        }
+      });
+
+      // Simulated population heatmap (model, not real-time data)
+      map.addSource("population", { type: "geojson", data: populationGeoJSON(popHour) });
+      map.addLayer({
+        id: "population-heatmap",
+        type: "heatmap",
+        source: "population",
+        layout: { visibility: populationOn ? "visible" : "none" },
+        paint: {
+          "heatmap-weight": ["get", "w"],
+          "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 9, 0.9, 13, 1.8],
+          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 9, 42, 13, 80],
+          "heatmap-opacity": 0.8,
+          "heatmap-color": [
+            "interpolate", ["linear"], ["heatmap-density"],
+            0, "rgba(49,54,149,0)",
+            0.2, "rgba(69,117,180,0.5)",
+            0.45, "rgba(116,173,209,0.65)",
+            0.65, "rgba(254,224,144,0.8)",
+            0.85, "rgba(244,109,67,0.9)",
+            1, "rgba(165,0,38,0.95)"
+          ]
         }
       });
 
@@ -258,6 +330,54 @@
       map.setLayoutProperty("station-heatmap", "visibility",
         heatmapOn ? "visible" : "none");
     }
+  });
+
+  /* ---------- simulated population dynamics ---------- */
+  var popPanel = document.getElementById("population-panel");
+  var popSlider = document.getElementById("pop-slider");
+  var popLabel = document.getElementById("pop-label");
+  function popPhase(h) {
+    if (h >= 7 && h <= 9) return "早高峰";
+    if (h >= 17 && h <= 19) return "晚高峰";
+    if (h >= 10 && h <= 16) return "日间就业集聚";
+    if (h >= 20 && h <= 22) return "夜间休闲";
+    return "夜间聚居";
+  }
+  function setPopHour(h) {
+    popHour = h;
+    popSlider.value = h;
+    popLabel.textContent = (h < 10 ? "0" : "") + h + ":00 · " + popPhase(h);
+    if (map.getSource("population")) {
+      map.getSource("population").setData(populationGeoJSON(h));
+    }
+  }
+  document.getElementById("toggle-population").addEventListener("click", function () {
+    populationOn = !populationOn;
+    this.classList.toggle("active", populationOn);
+    this.setAttribute("aria-pressed", String(populationOn));
+    popPanel.hidden = !populationOn;
+    if (map.getLayer("population-heatmap")) {
+      map.setLayoutProperty("population-heatmap", "visibility",
+        populationOn ? "visible" : "none");
+    }
+    if (populationOn) setPopHour(popHour);
+  });
+  popSlider.addEventListener("input", function () {
+    setPopHour(parseInt(popSlider.value, 10));
+  });
+  var popTimer = null;
+  document.getElementById("pop-play").addEventListener("click", function () {
+    if (popTimer) {
+      clearInterval(popTimer); popTimer = null;
+      this.textContent = "▶ 播放";
+      return;
+    }
+    this.textContent = "⏸ 暂停";
+    var btn = this;
+    popTimer = setInterval(function () {
+      setPopHour((popHour + 1) % 24);
+    }, 700);
+    btn.dataset.playing = "1";
   });
 
   /* ---------- measure: two-station distance + route ---------- */
