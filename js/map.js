@@ -92,6 +92,7 @@
   var transferOnly = false;
   var measureMode = false;
   var measurePicks = [];
+  var yearLimit = 2026;
 
   function addDataLayers(data) {
       if (map.getLayer("stations")) { applyVisibility(); return; }
@@ -395,12 +396,16 @@
     if (!map.getLayer("stations")) return;
     Object.keys(App.lineMeta).forEach(function (ref) {
       if (map.getLayer("line-" + ref)) {
+        var show = App.visibleLines.has(ref) &&
+          App.lineMeta[ref].opened <= yearLimit;
         map.setLayoutProperty("line-" + ref, "visibility",
-          App.visibleLines.has(ref) ? "visible" : "none");
+          show ? "visible" : "none");
       }
     });
-    // Show a station if any of its lines is visible.
-    var refs = Array.from(App.visibleLines);
+    // Show a station if any of its lines is visible and opened by yearLimit.
+    var refs = Array.from(App.visibleLines).filter(function (ref) {
+      return App.lineMeta[ref].opened <= yearLimit;
+    });
     var filter = refs.length === 0
       ? ["==", ["get", "name"], "__none__"]
       : ["any"].concat(refs.map(function (ref) {
@@ -438,6 +443,85 @@
       if (App.stationsByName[name]) openStation(name, true);
     });
   }
+
+  /* ---------- year slider + growth chart ---------- */
+  // Verified network-length anchors from the timeline (km).
+  var GROWTH = [
+    [2004, 20.4], [2011, 177], [2024, 595], [2025, 622.6], [2026, 642.02]
+  ];
+  function growthAt(year) {
+    var km = null;
+    GROWTH.forEach(function (pt) { if (pt[0] <= year) km = pt[1]; });
+    return km;
+  }
+  function drawGrowthChart() {
+    var W = 1040, H = 190, L = 52, R = 16, T = 18, B = 30;
+    var x = function (yr) { return L + (yr - 2004) / 22 * (W - L - R); };
+    var y = function (km) { return T + (1 - km / 700) * (H - T - B); };
+    var pts = GROWTH.map(function (pt) { return x(pt[0]) + "," + y(pt[1]); }).join(" ");
+    var area = "M" + x(2004) + "," + y(0) + " L" +
+      GROWTH.map(function (pt) { return x(pt[0]) + "," + y(pt[1]); }).join(" L") +
+      " L" + x(2026) + "," + y(0) + " Z";
+    var svg = '<svg viewBox="0 0 ' + W + " " + H + '" role="img">' +
+      '<path d="' + area + '" fill="rgba(222,124,0,0.13)"/>' +
+      '<polyline points="' + pts + '" fill="none" stroke="#de7c00" stroke-width="2.5"/>';
+    [0, 200, 400, 600].forEach(function (km) {
+      svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(km) + '" y2="' + y(km) +
+        '" stroke="#e3e6ea"/><text x="' + (L - 8) + '" y="' + (y(km) + 4) +
+        '" text-anchor="end" font-size="12" fill="#5b6470">' + km + "</text>";
+    });
+    GROWTH.forEach(function (pt) {
+      svg += '<circle cx="' + x(pt[0]) + '" cy="' + y(pt[1]) + '" r="4" fill="#de7c00"/>' +
+        '<text x="' + x(pt[0]) + '" y="' + (y(pt[1]) - 10) +
+        '" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1a1d21">' +
+        pt[1] + " km</text>" +
+        '<text x="' + x(pt[0]) + '" y="' + (H - 8) +
+        '" text-anchor="middle" font-size="12" fill="#5b6470">' + pt[0] + "</text>";
+    });
+    svg += '<line id="growth-cursor" x1="' + x(yearLimit) + '" x2="' + x(yearLimit) +
+      '" y1="' + T + '" y2="' + (H - B) + '" stroke="#1a1d21" stroke-dasharray="4 3"/>' +
+      '<text x="' + (L - 8) + '" y="' + (T - 6) +
+      '" text-anchor="end" font-size="12" fill="#5b6470">公里</text></svg>';
+    document.getElementById("growth-chart").innerHTML = svg;
+  }
+
+  var yearSlider = document.getElementById("year-slider");
+  var yearLabel = document.getElementById("year-label");
+  function setYear(year) {
+    yearLimit = year;
+    yearSlider.value = year;
+    var opened = Object.keys(App.lineMeta).filter(function (ref) {
+      return ref !== "YB" && App.lineMeta[ref].opened <= year;
+    }).length;
+    var km = growthAt(year);
+    yearLabel.textContent = year + " 年 · " + opened + " 条线" +
+      (km ? " · " + km + " 公里" : "");
+    drawGrowthChart();
+    applyVisibility();
+  }
+  yearSlider.addEventListener("input", function () {
+    setYear(parseInt(yearSlider.value, 10));
+  });
+  var playTimer = null;
+  document.getElementById("year-play").addEventListener("click", function () {
+    if (playTimer) {
+      clearInterval(playTimer); playTimer = null;
+      this.textContent = "▶ 播放";
+      return;
+    }
+    this.textContent = "⏸ 暂停";
+    if (yearLimit >= 2026) setYear(2004);
+    var btn = this;
+    playTimer = setInterval(function () {
+      if (yearLimit >= 2026) {
+        clearInterval(playTimer); playTimer = null;
+        btn.textContent = "▶ 播放";
+        return;
+      }
+      setYear(yearLimit + 1);
+    }, 650);
+  });
+  dataReady.then(function () { setYear(2026); });
 
   /* ---------- station panel ---------- */
   var panel = document.getElementById("station-panel");

@@ -70,6 +70,19 @@ body {
   background: #fdf6ec; border: 1px solid #f0dcbc; border-radius: var(--radius);
 }
 .measure-hint b { color: var(--accent); }
+.year-panel { margin-top: 14px; }
+.year-controls { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.year-controls button {
+  padding: 7px 18px; font-size: 14px; cursor: pointer;
+  border: 1px solid var(--accent); color: var(--accent);
+  border-radius: 999px; background: #fff; flex: none;
+}
+.year-controls button:hover { background: var(--accent); color: #fff; }
+.year-controls input[type="range"] { flex: 1; min-width: 180px; accent-color: var(--accent); }
+#year-label { font-weight: 700; font-size: 16px; min-width: 170px; }
+#growth-chart { margin-top: 8px; }
+#growth-chart svg { width: 100%; height: auto; display: block; }
+.year-note { color: var(--muted); font-size: 13px; margin: 4px 0 0; }
 
 .line-filters {
   display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;

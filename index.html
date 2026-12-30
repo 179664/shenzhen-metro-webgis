@@ -53,6 +53,15 @@
       </aside>
     </div>
     <p class="map-caption wrap">地图绘制 351 座地铁车站（换乘站只画一个点）与坪山云巴 11 站；带橙色描边的 8 座重点站可点开详情，其余站点显示站名与所属线路。站数口径见页脚说明。</p>
+    <div class="year-panel wrap">
+      <div class="year-controls">
+        <button id="year-play" type="button">▶ 播放</button>
+        <input id="year-slider" type="range" min="2004" max="2026" step="1" value="2026" aria-label="年份">
+        <span id="year-label">2026 年 · 全部 17 条线</span>
+      </div>
+      <div id="growth-chart" aria-label="运营里程增长图"></div>
+      <p class="year-note">拖动年份看线网逐年生长：线路按首通年份出现，几何为当前全线形态（含后续延伸段），是示意而非当年实际通车范围。里程曲线为时间轴中可核实的节点值。</p>
+    </div>
   </section>
 
   <section class="wrap section" id="lines-section">
