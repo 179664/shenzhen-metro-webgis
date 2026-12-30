@@ -36,6 +36,7 @@
     dark: "https://tiles.openfreemap.org/styles/dark",
     satellite: {
       version: 8,
+      glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
       sources: {
         esri: {
           type: "raster",
@@ -201,7 +202,7 @@
       document.querySelectorAll(".basemap-switch button").forEach(function (b) {
         b.classList.toggle("active", b === btn);
       });
-      map.setStyle(BASEMAPS[btn.dataset.basemap]);
+      map.setStyle(BASEMAPS[btn.dataset.basemap], { diff: false });
       map.once("style.load", function () {
         dataReady.then(addDataLayers);
       });
@@ -436,6 +437,7 @@
   });
 
   function openStation(name, fly) {
+    if (measureMode) { pickMeasureStation(name); return; }
     var feature = App.stationsByName[name];
     if (!feature) return;
     var p = feature.properties;
