@@ -94,6 +94,7 @@
   var measurePicks = [];
 
   function addDataLayers(data) {
+      if (map.getLayer("stations")) { applyVisibility(); return; }
       // One layer per line so filters can toggle them independently.
       data.lines.features.forEach(function (f) {
         var ref = f.properties.ref;
@@ -203,9 +204,18 @@
         b.classList.toggle("active", b === btn);
       });
       map.setStyle(BASEMAPS[btn.dataset.basemap], { diff: false });
-      map.once("style.load", function () {
-        dataReady.then(addDataLayers);
-      });
+      // Re-add data layers once the new style is ready (poll: style.load
+      // can race with setStyle and leave the map without our layers).
+      var tries = 0;
+      var timer = setInterval(function () {
+        tries++;
+        if (map.isStyleLoaded() && !map.getLayer("stations")) {
+          clearInterval(timer);
+          dataReady.then(addDataLayers);
+        } else if (map.getLayer("stations") || tries > 60) {
+          clearInterval(timer);
+        }
+      }, 250);
     });
   });
 
