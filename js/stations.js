@@ -7,7 +7,9 @@
   // Display order follows the v1 page: two border stations, two high-speed
   // rail hubs, two four-line interchanges, the phase joint, the new terminus.
   var ORDER = ["罗湖", "福田", "岗厦北", "车公庙", "深圳北站",
-               "深圳湾口岸", "上屋", "李松蓢"];
+               "深圳湾口岸", "上屋", "李松蓢",
+               "后海", "大剧院", "布吉", "前海湾",
+               "机场东", "世界之窗", "老街", "小梅沙"];
 
   App.dataReady.then(function () {
     var box = document.getElementById("station-cards");

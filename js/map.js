@@ -93,6 +93,7 @@
   var measureMode = false;
   var measurePicks = [];
   var yearLimit = 2026;
+  var heatmapOn = false;
 
   function addDataLayers(data) {
       if (map.getLayer("stations")) { applyVisibility(); return; }
@@ -114,6 +115,26 @@
       });
 
       map.addSource("stations", { type: "geojson", data: data.stations });
+      map.addLayer({
+        id: "station-heatmap",
+        type: "heatmap",
+        source: "stations",
+        layout: { visibility: heatmapOn ? "visible" : "none" },
+        paint: {
+          "heatmap-weight": ["interpolate", ["linear"], ["get", "n_lines"], 1, 0.6, 4, 1.6],
+          "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 9, 0.7, 13, 1.6],
+          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 9, 26, 13, 52],
+          "heatmap-opacity": 0.75,
+          "heatmap-color": [
+            "interpolate", ["linear"], ["heatmap-density"],
+            0, "rgba(33,102,172,0)",
+            0.25, "rgba(103,169,207,0.55)",
+            0.5, "rgba(253,219,199,0.75)",
+            0.75, "rgba(239,138,98,0.85)",
+            1, "rgba(178,24,43,0.95)"
+          ]
+        }
+      });
       map.addLayer({
         id: "stations",
         type: "circle",
@@ -226,6 +247,17 @@
     this.classList.toggle("active", transferOnly);
     this.setAttribute("aria-pressed", String(transferOnly));
     applyVisibility();
+  });
+
+  /* ---------- station density heatmap ---------- */
+  document.getElementById("toggle-heatmap").addEventListener("click", function () {
+    heatmapOn = !heatmapOn;
+    this.classList.toggle("active", heatmapOn);
+    this.setAttribute("aria-pressed", String(heatmapOn));
+    if (map.getLayer("station-heatmap")) {
+      map.setLayoutProperty("station-heatmap", "visibility",
+        heatmapOn ? "visible" : "none");
+    }
   });
 
   /* ---------- measure: two-station distance + route ---------- */
@@ -415,6 +447,7 @@
       filter = ["all", filter, [">=", ["get", "n_lines"], 2]];
     }
     map.setFilter("stations", filter);
+    if (map.getLayer("station-heatmap")) map.setFilter("station-heatmap", filter);
     if (map.getLayer("station-labels")) map.setFilter("station-labels", filter);
     // Transfer mode: size stations by how many lines they serve.
     map.setPaintProperty("stations", "circle-radius", transferOnly
@@ -550,7 +583,7 @@
       html += section("接驳与设施", detail.facilities);
       html += section("周边可达", detail.nearby);
     } else {
-      html += '<p class="panel-note">该站详情待补充。第一版先收录 8 座重点站，之后逐个添加——欢迎在 GitHub 上提 PR。</p>';
+      html += '<p class="panel-note">该站详情待补充。目前收录 16 座重点站，之后逐个添加——欢迎在 GitHub 上提 PR。</p>';
     }
     panelContent.innerHTML = html;
     panel.hidden = false;
